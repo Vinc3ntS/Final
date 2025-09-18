@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { db, auth, appId, onAuthStateChanged, signInAnonymously } from '../lib/firebase';
 import { doc, onSnapshot, collection, query } from 'firebase/firestore';
 
+// Import all components
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import HomeSection from '../components/sections/HomeSection';
@@ -33,7 +34,7 @@ export default function App() {
   });
   const [activeSection, setActiveSection] = useState('home');
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' as 'success' | 'error' });
 
   const showToast = useCallback((message: string, type: 'success' | 'error') => {
     setToast({ show: true, message, type });
@@ -51,8 +52,8 @@ export default function App() {
     const eventsColRef = collection(db, "jgv-website-data", appId, "events");
     const rostersColRef = collection(db, "jgv-website-data", appId, "rosters");
 
-    const dataUnsubscribe = onSnapshot(dataDocRef, doc => {
-      const data = doc.data() || {};
+    const dataUnsubscribe = onSnapshot(dataDocRef, docSnap => {
+      const data = docSnap.data() || {};
       setState(prevState => ({
         ...prevState,
         content: data.content || {},
@@ -61,21 +62,21 @@ export default function App() {
         memberData: data.memberData || {},
       }));
       setLoading(false);
-    });
+    }, console.error);
 
     const eventsUnsubscribe = onSnapshot(query(eventsColRef), snapshot => {
       setState(prevState => ({
         ...prevState,
         events: snapshot.docs.map(d => ({ id: d.id, ...d.data() })),
       }));
-    });
+    }, console.error);
     
     const rostersUnsubscribe = onSnapshot(query(rostersColRef), snapshot => {
         setState(prevState => ({
             ...prevState,
             rosters: snapshot.docs.map(d => ({id: d.id, ...d.data()})),
         }));
-    });
+    }, console.error);
 
     const handleHashChange = () => {
         const hash = window.location.hash.substring(1) || 'home';
@@ -117,20 +118,24 @@ export default function App() {
     return <LoadingOverlay />;
   }
 
-  const sections: { [key: string]: React.ReactNode } = {
-      home: <HomeSection content={state.content} events={state.events} />,
-      kirmes: <KirmesSection content={state.content} />,
-      termine: <TermineSection events={state.events} />,
-      galerie: <GalerieSection gallery={state.gallery} content={state.content} />,
-      verein: <VereinSection content={state.content} />,
-      brauchtum: <BrauchtumSection content={state.content} koenigsarchiv={state.koenigsarchiv} />,
-      impressum: <ImpressumSection content={state.content} />,
-      datenschutz: <DatenschutzSection content={state.content} />,
-      'admin-dashboard': <AdminDashboard state={state} showToast={showToast} />,
-      'member-area': <MemberArea memberData={state.memberData} rosters={state.rosters} authLevel={state.authLevel} />
-  };
-  
-  const CurrentSection = sections[activeSection] || sections['home'];
+  const renderSection = () => {
+    switch(activeSection) {
+        case 'home': return <HomeSection content={state.content} events={state.events} />;
+        case 'kirmes': return <KirmesSection content={state.content} />;
+        case 'termine': return <TermineSection events={state.events} />;
+        case 'galerie': return <GalerieSection gallery={state.gallery} content={state.content} />;
+        case 'verein': return <VereinSection content={state.content} />;
+        case 'brauchtum': return <BrauchtumSection content={state.content} koenigsarchiv={state.koenigsarchiv} />;
+        case 'impressum': return <ImpressumSection content={state.content} />;
+        case 'datenschutz': return <DatenschutzSection content={state.content} />;
+        case 'admin-dashboard': return state.authLevel ==='admin' ? <AdminDashboard state={state} showToast={showToast} /> : <HomeSection content={state.content} events={state.events} />;
+        case 'koenigstipp':
+        case 'dienstplan':
+        case 'dokumente':
+            return state.authLevel !== 'public' ? <MemberArea memberData={state.memberData} rosters={state.rosters} authLevel={state.authLevel} activeTab={activeSection} /> : <HomeSection content={state.content} events={state.events} />;
+        default: return <HomeSection content={state.content} events={state.events} />;
+    }
+  }
 
   return (
     <>
@@ -140,7 +145,7 @@ export default function App() {
         onLogoutClick={handleLogout}
       />
       <main id="main-content" className="text-gray-200">
-        {CurrentSection}
+        {renderSection()}
       </main>
       <Footer />
       {isLoginModalOpen && (
@@ -153,3 +158,4 @@ export default function App() {
     </>
   );
 }
+
